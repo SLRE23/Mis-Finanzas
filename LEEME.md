@@ -64,7 +64,7 @@ Luego abre <http://localhost:8080>.
 
 ## Actualizar la app
 
-Cuando cambies archivos, sube el número en `sw.js` (`misfinanzas-v2` → `misfinanzas-v3`) para que los dispositivos descarguen la versión nueva.
+Cuando cambies archivos, sube el número en `sw.js` (`misfinanzas-v2` → `misfinanzas-v3`) para que los dispositivos descarguen la versión nueva. Al abrir la app, ella busca la versión nueva y se recarga sola una vez cuando la descarga. En **Ajustes**, abajo, ves qué versión tienes (sube también `APP_VERSION` en `app.js`).
 
 ## Archivos
 

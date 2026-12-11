@@ -5,7 +5,7 @@
    activas la sincronización, también en tu cuenta de Firebase.
    ========================================================= */
 
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 const STORAGE_KEY = 'misfinanzas:data:v1';
 const PENDING_KEY = 'misfinanzas:pendientes';
 const SYNCUID_KEY = 'misfinanzas:sync-uid';
@@ -2868,6 +2868,22 @@ runAutomations();
 render();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((err) => console.warn('SW:', err)));
+  // Al publicar una versión nueva, el service worker nuevo toma el control y la app se recarga sola una vez
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  const reloadNow = () => { if (!reloading) { reloading = true; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // primera instalación: no hace falta recargar
+    if (sheet.open) sheet.addEventListener('close', reloadNow, { once: true }); // no perder lo que estás escribiendo
+    else reloadNow();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        // En el celular la app suele volver del fondo sin recargarse: busca versión nueva cada vez que la abres
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => { }); });
+      })
+      .catch((err) => console.warn('SW:', err));
+  });
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
