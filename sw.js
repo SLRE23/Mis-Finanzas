@@ -1,6 +1,6 @@
 /* Service worker: guarda la app en el dispositivo para que funcione sin internet.
    Sube el número de CACHE cada vez que publiques cambios. */
-const CACHE = 'misfinanzas-v9';
+const CACHE = 'misfinanzas-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,8 @@ const ASSETS = [
 const CDN = 'https://www.gstatic.com';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
+  // cache: 'reload' pide los archivos al servidor, no a la memoria del navegador, para no guardar una versión vieja
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -53,7 +54,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(req, { ignoreSearch: true });
-    const network = fetch(req)
+    // 'no-cache': revisa con el servidor si hay versión nueva en vez de usar la memoria del navegador
+    let fresh = req;
+    try { fresh = new Request(req, { cache: 'no-cache' }); } catch (_) { /* navegador viejo */ }
+    const network = fetch(fresh)
       .then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; })
       .catch(() => null);
     if (cached) { event.waitUntil(network); return cached; }
