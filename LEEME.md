@@ -8,7 +8,7 @@ Funciona **sin internet**, se instala en el celular como una app y se **sincroni
 | Sección | Para qué sirve |
 |---|---|
 | **Inicio** | Cuánto puedes gastar hoy, botones de registro rápido con tus gastos frecuentes, avisos, próximos pagos, resumen del mes, lo que te deben tus clientes y gráficas. |
-| **Registro** | Ingresos, gastos (en efectivo o con tarjeta) y aportes a metas. Buscar y filtrar. |
+| **Registro** | Ingresos, gastos (en efectivo o con tarjeta), aportes a metas y pagos a tu tarjeta. Buscar y filtrar. |
 | **Pagos** | Facturas y servicios, suscripciones, pensión alimenticia: día en que llega la factura, día límite de pago, estado (por llegar, por pagar, vencida, pagada). Las suscripciones domiciliadas se registran solas. |
 | **Tarjetas** | Tu tarjeta de crédito: saldo, saldo al corte, cuánto pagar para no generar intereses y antes de qué fecha, uso del límite. También préstamos y otras deudas. |
 | **Clientes** | Cuánto te paga cada cliente y cada cuánto, sus facturas, cuánto te deben y cuántas facturas están atrasadas. Crea las facturas del mes con un toque. |
@@ -26,7 +26,7 @@ Si cambias tus pagos, la app te avisa para que vuelvas a pasarlo (borra antes el
 
 ### Cómo funciona la tarjeta de crédito
 - Cada gasto que registres “con tarjeta” se suma a lo que le debes.
-- Cuando le pagas a la tarjeta, se registra como **pago de tarjeta**: baja la deuda pero **no** cuenta como gasto (las compras ya se contaron).
+- Cuando le pagas a la tarjeta, regístralo en **Registro → + → Pago a tarjeta** (o en **Tarjetas → Pagar tarjeta**): eliges la tarjeta, el monto y de dónde salió el dinero. Baja la deuda pero **no** cuenta como gasto (las compras ya se contaron).
 - “Efectivo disponible” = lo que entró − lo que pagaste en efectivo − pagos a la tarjeta − ahorro.
 
 ---

@@ -328,6 +328,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .seg-ingreso input:checked + span { color: var(--income); }
 .seg-gasto input:checked + span { color: var(--expense); }
 .seg-ahorro input:checked + span { color: var(--saving); }
+.seg-pago input:checked + span { color: var(--accent); }
+/* Cuatro tipos (ingreso, gasto, ahorro, pago a tarjeta): texto más chico y en dos líneas si no cabe */
+.seg.four { grid-template-columns: repeat(4, 1fr); }
+.seg.four .seg-item span { height: 100%; display: flex; align-items: center; justify-content: center; padding: 8px 2px; font-size: 13px; line-height: 1.2; }
 
 /* ===== Hoja inferior (diálogo) ===== */
 dialog#sheet {
