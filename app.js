@@ -21,6 +21,8 @@ const CURRENCIES = [
   ['BRL', 'Real brasileño'], ['CAD', 'Dólar canadiense'], ['GBP', 'Libra esterlina']
 ];
 const TYPE_LABEL = { ingreso: 'Ingreso', gasto: 'Gasto', ahorro: 'Ahorro', pago: 'Pago de tarjeta' };
+/** Nombre corto en el selector de tipo de “Nuevo movimiento”. */
+const SEG_LABEL = { pago: 'Pago a tarjeta' };
 const FILTER_LABEL = { todos: 'Todos', ingreso: 'Ingresos', gasto: 'Gastos', ahorro: 'Ahorro', pago: 'Pagos de tarjeta' };
 const GOAL_KINDS = { ahorro: 'Ahorro', inversion: 'Inversión', emergencia: 'Fondo de emergencia' };
 const GOAL_EMOJI = { ahorro: '🐷', inversion: '📈', emergencia: '🛟' };
@@ -495,6 +497,11 @@ function applyMethod(target, value) {
   if (validCard(value)) target.cardId = value;
   else target.method = PAY_METHODS[value] ? value : 'cash';
 }
+/** De dónde sale el dinero de un pago a la tarjeta (efectivo, transferencia o débito). */
+function payFromOptions(selected) {
+  const sel = PAY_METHODS[selected] ? selected : 'transfer';
+  return Object.entries(PAY_METHODS).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
+}
 function methodLabel(o) { const c = o && o.cardId && findDebt(o.cardId); return c ? '💳 ' + c.name : PAY_METHODS[(o && o.method) || 'cash'] || PAY_METHODS.cash; }
 function defaultMethod() { const v = state.settings.lastMethod; return validCard(v) || (PAY_METHODS[v] ? v : 'cash'); }
 
@@ -733,7 +740,7 @@ function txRow(t, withDate = false) {
   const title = t.note && t.note !== txTitle(t) ? t.note : txTitle(t);
   const parts = [title === txTitle(t) ? (t.type === 'gasto' || t.type === 'ingreso' ? t.category : TYPE_LABEL[t.type]) : txTitle(t)];
   if (t.cardId) parts.push('💳 ' + (findDebt(t.cardId)?.name || 'tarjeta'));
-  else if (t.type === 'gasto' && t.method && t.method !== 'cash') parts.push(PAY_METHODS[t.method] || '');
+  else if ((t.type === 'gasto' || t.type === 'pago') && t.method && t.method !== 'cash') parts.push(PAY_METHODS[t.method] || '');
   if (t.auto) parts.push('automático');
   if (withDate) parts.push(dateLabel(t.date));
   const emoji = t.type === 'ahorro' ? (GOAL_EMOJI[findGoal(t.goalId)?.kind] || '🐷')
@@ -1651,9 +1658,11 @@ function txForm(tx, presetType = 'gasto', preset = {}) {
   const goalId = tx?.goalId || preset.goalId || goals[0]?.id || '';
   const presetMethod = validCard(preset.method) || (PAY_METHODS[preset.method] ? preset.method : '');
   const method = tx ? methodValue(tx) : (presetMethod || validCard(preset.cardId) || defaultMethod());
+  const cardList = cards();
+  const payCardId = validCard(preset.cardId) || (cardList.length === 1 ? cardList[0].id : validCard(state.settings.lastMethod) || cardList[0]?.id || '');
   const body = `
-    <div class="seg" role="radiogroup" aria-label="Tipo">
-      ${['ingreso', 'gasto', 'ahorro'].map((t) => `<label class="seg-item seg-${t}"><input type="radio" name="type" value="${t}" ${t === type ? 'checked' : ''}><span>${TYPE_LABEL[t]}</span></label>`).join('')}
+    <div class="seg four" role="radiogroup" aria-label="Tipo">
+      ${['ingreso', 'gasto', 'ahorro', 'pago'].map((t) => `<label class="seg-item seg-${t}"><input type="radio" name="type" value="${t}" ${t === type ? 'checked' : ''}><span>${SEG_LABEL[t] || TYPE_LABEL[t]}</span></label>`).join('')}
     </div>
     ${preset.heard ? `<div class="heard">🎤 “${esc(preset.heard)}”${preset.missingAmount ? '<br><b>No entendí el monto: escríbelo aquí abajo.</b>' : '<br><span class="muted small">Revisa que esté bien y toca Guardar.</span>'}</div>` : ''}
     ${field('Monto', amountInput('amount', tx ? Math.abs(tx.amount) : (preset.amount || ''), (preset.heard && !preset.missingAmount ? '' : 'data-autofocus ') + 'required'))}
@@ -1666,6 +1675,11 @@ function txForm(tx, presetType = 'gasto', preset = {}) {
       ? field('Meta', `<select name="goalId">${goals.map((g) => `<option value="${g.id}" ${g.id === goalId ? 'selected' : ''}>${esc(GOAL_EMOJI[g.kind] || '')} ${esc(g.name)}</option>`).join('')}</select>`, 'data-for="ahorro"') +
       field('Movimiento', `<select name="dir"><option value="in" ${!(tx && tx.amount < 0) && preset.dir !== 'out' ? 'selected' : ''}>Aporte (meto dinero)</option><option value="out" ${(tx && tx.amount < 0) || preset.dir === 'out' ? 'selected' : ''}>Retiro (saco dinero)</option></select>`, 'data-for="ahorro"')
       : `<div class="alert info" data-for="ahorro"><span class="ico">🎯</span><span>Primero crea una meta en <b>Más → Metas</b> para registrar tus ahorros e inversiones.</span></div>`}
+    ${cardList.length
+      ? field('¿A qué tarjeta le pagaste?', `<select name="payCard">${cardList.map((c) => `<option value="${c.id}" ${c.id === payCardId ? 'selected' : ''}>💳 ${esc(c.name)} · debes ${money(debtInfo(c).owed)}</option>`).join('')}</select>`, 'data-for="pago"') +
+      field('¿De dónde salió el dinero?', `<select name="payFrom">${payFromOptions(state.settings.lastPayFrom)}</select>`, 'data-for="pago"') +
+      `<p class="hint" data-for="pago" style="margin:-8px 0 14px">Baja lo que le debes a la tarjeta. No cuenta como gasto, porque las compras ya se contaron cuando las hiciste.</p>`
+      : `<div class="alert info" data-for="pago"><span class="ico">💳</span><span>Primero agrega tu tarjeta de crédito en la pestaña <b>Tarjetas</b>, con el saldo que te muestra tu banco. Luego registra aquí lo que le vayas pagando.</span></div>`}
     ${field('Fecha', `<input type="date" name="date" required value="${esc(tx?.date || preset.date || defaultDate())}">`)}
     ${field('Nota (opcional)', `<input name="note" maxlength="80" placeholder="Ej. Supermercado, gasolina…" value="${esc(tx?.note || preset.note || '')}">`)}
     ${tx?.recurringId ? `<p class="hint">Este movimiento es el pago de “${esc(findRec(tx.recurringId)?.name || 'un pago fijo')}”.</p>` : ''}
@@ -1691,6 +1705,14 @@ function txForm(tx, presetType = 'gasto', preset = {}) {
         if (data.debtId) { t.debtId = data.debtId; t.category = 'Deudas'; }
         state.settings.lastMethod = methodValue(t);
       }
+      if (t.type === 'pago') {
+        const card = findDebt(validCard(data.payCard));
+        if (!card) return fail('Primero agrega tu tarjeta en la pestaña Tarjetas');
+        t.debtId = card.id;
+        t.category = 'Pago de tarjeta';
+        t.method = PAY_METHODS[data.payFrom] ? data.payFrom : 'transfer';
+        state.settings.lastPayFrom = t.method;
+      }
       if (t.type === 'ahorro') {
         if (!data.goalId) return fail('Primero crea una meta en Más → Metas');
         t.goalId = data.goalId;
@@ -1703,6 +1725,7 @@ function txForm(tx, presetType = 'gasto', preset = {}) {
         }
       }
       if (!tx) state.transactions.push(t);
+      if (t.type === 'pago') return tx ? 'Pago actualizado' : `Pago guardado: ${findDebt(t.debtId).name} ahora debe ${money(debtInfo(findDebt(t.debtId)).owed)}`;
       return tx ? 'Movimiento actualizado' : (t.cardId ? `Gasto guardado en ${findDebt(t.cardId).name}` : 'Movimiento guardado');
     },
     onDelete: tx ? async () => {
@@ -1790,6 +1813,7 @@ function payDebtForm(d, tx = null) {
     body: `${info ? `<p class="small">Debes: <b>${money(info.owed)}</b>${isCard && info.lastCut ? ` · Al corte: <b>${money(info.statement)}</b>` : ''}</p>` : ''}
       ${field('Monto pagado', amountInput('amount', suggested, 'data-autofocus required'))}
       ${quickFill(fills)}
+      ${isCard ? field('¿De dónde salió el dinero?', `<select name="payFrom">${payFromOptions(tx ? tx.method : state.settings.lastPayFrom)}</select>`) : ''}
       ${field('Fecha', `<input type="date" name="date" required value="${tx?.date || todayISO()}">`)}
       ${field('Nota (opcional)', `<input name="note" maxlength="80" placeholder="Ej. Desde la app del banco" value="${esc(tx?.note || '')}">`)}
       <p class="hint">${isCard ? 'El pago baja la deuda de la tarjeta. No cuenta como gasto porque las compras ya se contaron cuando las hiciste.' : 'Se registra como un gasto en la categoría “Deudas” y baja el saldo.'}</p>`,
@@ -1799,6 +1823,7 @@ function payDebtForm(d, tx = null) {
       if (!data.date) return fail('Elige una fecha');
       const t = tx || { id: uid(), createdAt: Date.now() };
       Object.assign(t, { amount, date: data.date, note: (data.note || '').trim() });
+      if (isCard && data.payFrom) { t.method = PAY_METHODS[data.payFrom] ? data.payFrom : 'transfer'; state.settings.lastPayFrom = t.method; }
       if (!tx) {
         Object.assign(t, isCard ? { type: 'pago', category: 'Pago de tarjeta', debtId: d.id } : { type: 'gasto', category: 'Deudas', debtId: d.id });
         state.transactions.push(t);
